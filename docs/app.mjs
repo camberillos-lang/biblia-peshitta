@@ -7,6 +7,7 @@ import {createSearch} from './busqueda.mjs';
 import {dayVerse,choosePassage,previewText,today} from './azar.mjs';
 import {pushState} from './notificar.mjs';
 import {sequenceState,markSequenceRead} from './secuencia.mjs';
+import {enAndroidNativo,actualizarAndroid,recibirAndroid} from './android.mjs';
 import {$,$$,btn,ibtn,esc,icon,pack,unpack,opt,dateLabel} from './interfaz/comun.mjs';
 import {renderReader,renderBooks,readerActions} from './interfaz/lector.mjs';
 import {renderSearch,homeSearch,bindHomeSearch,searchActions} from './interfaz/buscar.mjs';
@@ -32,7 +33,7 @@ A.close=()=>{if($('#panel').open)$('#panel').close();};
 A.clearSelection=()=>{window.getSelection()?.removeAllRanges();A.selection=null;$('#seleccion').hidden=true;};
 A.update=async fn=>{
   A.data=await change('usuario','datos',current=>{const data=current||blank();fn(data);return data;});
-  channels?.postMessage('datos');actualizarIPhone(A);
+  channels?.postMessage('datos');actualizarIPhone(A);if(enAndroidNativo())actualizarAndroid(A).catch(A.error);
   return A.data;
 };
 channels?.addEventListener('message',async e=>{
@@ -201,7 +202,7 @@ Object.assign(A.actions,{
   'mark-notice-read':async el=>{
     const shown=unpack(el.dataset.a),whole=A.F.whole(shown.start.b,shown.start.c,shown.start.v);
     const result=await markSequenceRead(A.corpus,A.F,A.data.prefs.noticeSource,whole);
-    if(result.changed){toast('Versículo marcado como leído. El siguiente aviso continuará en orden.');A.go('aviso/'+pack(result.current),true);}
+    if(result.changed){if(enAndroidNativo())await actualizarAndroid(A);toast('Versículo marcado como leído. El siguiente aviso continuará en orden.');A.go('aviso/'+pack(result.current),true);}
     else {toast('Este versículo ya estaba confirmado.');A.go('aviso/'+pack(result.current),true);}
   },
   'clear-history':async()=>{if(!confirm('¿Limpiar el historial de lectura?'))return;await A.update(d=>{d.history=[];d.last=null;});A.refreshKeep();toast('Historial eliminado.');},
@@ -226,7 +227,7 @@ document.addEventListener('keydown',e=>{
 });
 $('#panel').addEventListener('click',e=>{if(e.target===$('#panel')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)A.close();}});
 async function offline(){
-  if(enIPhoneNativo()){A.offline=true;const label=$('#offline-edition');if(label)label.textContent='Edición y aplicación listas sin conexión.';return;}
+  if(enIPhoneNativo()||enAndroidNativo()){A.offline=true;const label=$('#offline-edition');if(label)label.textContent='Edición y aplicación listas sin conexión.';return;}
   if(!('serviceWorker'in navigator)||!isSecureContext){A.offlineError=true;return;}
   const check=worker=>{if(!worker)return;const ch=new MessageChannel();ch.port1.onmessage=e=>{A.offline=!!e.data.ready;const el=$('#offline-edition');if(el&&A.offline)el.textContent='Edición y aplicación listas sin conexión.';ch.port1.close();};worker.postMessage('offline-status',[ch.port2]);};
   check(navigator.serviceWorker.controller);
@@ -239,10 +240,11 @@ async function offline(){
 }
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='abrir-aviso'&&/^#(aviso|pasaje|ajustes)\//.test(e.data.hash))A.go(e.data.hash.slice(1),true);});
 window.addEventListener('peshitta-activa',()=>alAbrirIPhone(A).catch(A.error));
+window.addEventListener('peshitta-android',()=>recibirAndroid(A).catch(A.error));
 async function start(){
   try{
     const [data,corpus,push]=await Promise.all([read('usuario','datos'),read('edicion','corpus'),pushState()]);
-    A.data=data||blank();A.push=push;if(corpus)prepare(corpus);A.ready=true;draw();offline();alAbrirIPhone(A).catch(A.error);
+    A.data=data||blank();A.push=push;if(corpus)prepare(corpus);A.ready=true;draw();offline();alAbrirIPhone(A).catch(A.error);recibirAndroid(A).then(()=>actualizarAndroid(A)).catch(A.error);
   }catch(err){A.main.innerHTML=`<section class="page empty"><h1>Almacenamiento no disponible</h1><p>Abre Biblia Peshitta en una ventana normal y comprueba el espacio disponible.</p><p>${esc(err.message)}</p></section>`;}
 }
 start();
