@@ -53,7 +53,9 @@ export async function recibirAndroid(A) {
         if(result.changed&&A.push?.enabled)await actualizarAndroid(A);
         if(result.current)A.go('aviso/'+encodeURIComponent(JSON.stringify(result.current)),true);
       }
-    }else if(typeof intent.ruta==='string'&&intent.ruta.startsWith('#aviso/'))
+    }else if(intent.accion==='contexto'&&typeof intent.ruta==='string'&&intent.ruta.startsWith('#aviso/'))
+      A.go('pasaje/'+intent.ruta.slice(7),true);
+    else if(typeof intent.ruta==='string'&&intent.ruta.startsWith('#aviso/'))
       A.go(intent.ruta.slice(1),true);
     else if(typeof intent.ruta==='string'&&intent.ruta.startsWith('#pasaje/'))
       A.go(intent.ruta.slice(1),true);
