@@ -6,6 +6,7 @@ import {createFragments} from './fragmentos.mjs';
 import {createSearch} from './busqueda.mjs';
 import {dayVerse,choosePassage,previewText,today} from './azar.mjs';
 import {pushState} from './notificar.mjs';
+import {sequenceState,markSequenceRead} from './secuencia.mjs';
 import {$,$$,btn,ibtn,esc,icon,pack,unpack,opt,dateLabel} from './interfaz/comun.mjs';
 import {renderReader,renderBooks,readerActions} from './interfaz/lector.mjs';
 import {renderSearch,homeSearch,bindHomeSearch,searchActions} from './interfaz/buscar.mjs';
@@ -142,7 +143,7 @@ function passageView(a,kind){
   A.main.innerHTML=`<section class="page narrow"><div class="page-heading"><div><p class="eyebrow">Biblia Peshitta</p><h1>${random?'Sorpréndeme':'Tu recordatorio'}</h1></div></div>
   <article class="hero passage">${art()}<div class="hero-content"><p class="hero-label">${icon(random?'azar':'campana')} ${esc(A.F.reference(a))}</p><p class="hero-verse">${esc(A.F.slice(a))}</p>
   <div class="hero-actions">${btn('VER CONTEXTO COMPLETO','context-anchor','libro','btn gold',`data-a="${pack(a)}"`)}</div></div></article>
-  <div class="line-actions stand">${random?btn('Obtener otro versículo','random','azar','btn primary'):''}
+  <div class="line-actions stand">${!random&&A.data.prefs.sequentialNotices!==false?btn('✓ Leído · continuar con el siguiente','mark-notice-read','marca','btn primary',`data-a="${pack(a)}"`):''}${random?btn('Obtener otro versículo','random','azar','btn primary'):''}
   ${btn('Favorito','fav-anchor','corazon','btn soft',`data-a="${pack(a)}"`)+btn('Guardar y subrayar','tools-anchor','pluma','btn soft',`data-a="${pack(a)}"`)}${random?'<a class="quiet" href="#ajustes/azar">Origen de los textos</a>':''}</div></section>`;
 }
 function logs(type){
@@ -196,6 +197,12 @@ Object.assign(A.actions,{
     const a=choosePassage(A.corpus,A.F,A.data,A.data.prefs.random,prior);
     if(!a){A.toast('Tu origen de textos está vacío. Elige libros o guarda un fragmento.');A.go('ajustes/azar');return;}
     await change('dispositivo','azar-usados',v=>[...(v||[]),keyOf(a)].slice(-60));A.go('azar/'+pack(a));
+  },
+  'mark-notice-read':async el=>{
+    const shown=unpack(el.dataset.a),whole=A.F.whole(shown.start.b,shown.start.c,shown.start.v);
+    const result=await markSequenceRead(A.corpus,A.F,A.data.prefs.noticeSource,whole);
+    if(result.changed){toast('Versículo marcado como leído. El siguiente aviso continuará en orden.');A.go('aviso/'+pack(result.current),true);}
+    else {toast('Este versículo ya estaba confirmado.');A.go('aviso/'+pack(result.current),true);}
   },
   'clear-history':async()=>{if(!confirm('¿Limpiar el historial de lectura?'))return;await A.update(d=>{d.history=[];d.last=null;});A.refreshKeep();toast('Historial eliminado.');},
   'drop-bookmark':async el=>{if(!confirm('¿Quitar este marcador?'))return;await A.update(d=>d.bookmarks=d.bookmarks.filter(x=>x.id!==el.dataset.id));A.refreshKeep();}
