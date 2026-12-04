@@ -2,10 +2,11 @@ import {read,change} from './almacen.mjs';
 import {blank,keyOf} from './personal.mjs';
 import {createFragments} from './fragmentos.mjs';
 import {choosePassage,dayVerse,notifiedAnchor,today} from './azar.mjs';
+import {sequenceState,markSequenceRead} from './secuencia.mjs';
 const scope=self.registration.scope;
 const rooted=file=>new URL(file,scope).href;
 const prefix='peshitta:'+new URL(scope).pathname+':';
-const cacheName=prefix+'3c462a7420c575';
+const cacheName=prefix+'v4-secuencia-20261204';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const res=await fetch(rooted('sin-conexion.json'),{cache:'no-store'});
   if(!res.ok)throw Error('Falta el inventario de la aplicación.');
@@ -42,8 +43,11 @@ self.addEventListener('push',event=>event.waitUntil((async()=>{
   let anchor=previous.sent.find(x=>x.id===id)?.anchor;
   if(corpus&&device?.enabled&&!anchor) {
     const s=data.prefs.noticeSource,t=today();
+    if(data.prefs.sequentialNotices!==false) anchor=(await sequenceState(corpus,F,s)).current;
+    else {
     const simpleDaily=meta.kind==='daily'&&s.scope==='all'&&!s.favor&&!s.high&&!s.mix;
     anchor=simpleDaily?dayVerse(corpus,F,t):choosePassage(corpus,F,data,s,previous.keys,meta.kind==='daily'?t:null);
+    }
   }
   if(!device?.enabled || !anchor || !F.validate(anchor)) return;
   const shown=notifiedAnchor(F,anchor,data.prefs.noticeLength);
@@ -58,13 +62,21 @@ self.addEventListener('push',event=>event.waitUntil((async()=>{
     return current;
   });
   const body=F.slice(shown)+'\n'+F.reference(shown)+(keyOf(shown)!==keyOf(anchor)?'\nAbre la app para leer el pasaje completo.':'');
-  const options={body,icon:rooted('assets/icon-192.png'),tag:'peshitta-'+id,data:{target}};
-  if(typeof Notification!=='undefined'&&Notification.maxActions>0)options.actions=[{action:'contexto',title:'VER CONTEXTO COMPLETO'}];
+  const options={body,icon:rooted('assets/icon-192.png'),tag:'peshitta-'+id,data:{target,anchor}};
+  if(typeof Notification!=='undefined'&&Notification.maxActions>0)options.actions=[{action:'leido',title:'LEÍDO'},{action:'contexto',title:'VER CONTEXTO COMPLETO'}].slice(0,Notification.maxActions);
   await self.registration.showNotification('Biblia Peshitta',options);
 })()));
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
   event.waitUntil((async()=>{
+    if(event.action==='leido'){
+      const [corpus,personal]=await Promise.all([read('edicion','corpus'),read('usuario','datos')]);
+      if(corpus){
+        const F=createFragments(corpus),data=personal||blank();
+        if(data.prefs.sequentialNotices!==false)await markSequenceRead(corpus,F,data.prefs.noticeSource,event.notification.data?.anchor);
+      }
+      return;
+    }
     const raw=event.notification.data?.target||'#inicio';
     let target=raw.startsWith('#aviso/')?raw:'#ajustes/avisos';
     if(event.action==='contexto'&&target.startsWith('#aviso/')) target=target.replace('#aviso/','#pasaje/');
