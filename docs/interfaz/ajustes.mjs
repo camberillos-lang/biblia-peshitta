@@ -1,4 +1,5 @@
 import {enIPhoneNativo,activarIPhone,apagarIPhone,probarIPhone} from '../iphone.mjs';
+import {enAndroidNativo,activarAndroid,apagarAndroid,actualizarAndroid} from '../android.mjs';
 import {$,$$,btn,esc,icon,opt,download} from './comun.mjs';
 import {themes,modes,colorNames,exportBackup,restoreBackup,prune} from '../personal.mjs';
 import {pushState,connectService,activatePush,stopPush,testPush,supportsPush} from '../notificar.mjs';
@@ -42,13 +43,14 @@ function notice(A,p) {
   <label>Dirección del servicio<input type="url" id="service-url" placeholder="https://…workers.dev" value="${esc(dev.url||'')}"></label>
   <div class="line-actions">${btn('Conectar servicio','connect-push','campana','btn soft')}
   ${dev.enabled?btn('Enviar prueba real','test-push','campana','btn soft')+btn('Desactivar','stop-push','','quiet'):dev.publicKey?btn('Activar avisos','start-push','campana','btn primary'):''}</div></section>`;
-  return `${enIPhoneNativo()?entregaLocal:entregaWeb}
+  const entregaAndroid=`<section class="config-block"><h3>Avisos en Android</h3><p class="status-text">${dev.enabled?'Avisos secuenciales activados.':'Confirma Leído para avanzar al siguiente versículo.'}</p><div class="line-actions">${dev.enabled?btn('Desactivar avisos','stop-push','','quiet'):btn('Activar avisos','start-push','campana','btn primary')}</div></section>`;
+  return `${enAndroidNativo()?entregaAndroid:enIPhoneNativo()?entregaLocal:entregaWeb}
   <h3>Horario</h3><div class="form-grid">${number('count','Avisos por día',s.count,1,48)+select('scheduleMode','Distribución',{fixed:'Horarios fijos',random:'Horarios aleatorios'},s.mode)+time('start','Desde',s.start)+time('end','Hasta',s.end)+number('minInterval','Intervalo mínimo (minutos)',s.minInterval,1,1440)}
   <label>Zona horaria<input name="timezone" value="${esc(s.timezone)}" required></label></div>
   <label id="times-row" ${s.mode==='fixed'?'':'hidden'}>Horas fijas personalizadas<input name="times" placeholder="09:00, 17:30" value="${esc((s.times||[]).join(', '))}"><small>Vacío distribuye los avisos dentro de tu franja.</small></label>
   <fieldset><legend>Días de la semana</legend><div class="weekday">${['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].map((name,i)=>`<label><input type="checkbox" name="day" value="${i}" ${s.days.includes(i)?'checked':''}>${name}</label>`).join('')}</div></fieldset>
   ${checkbox('quiet','Evitar avisos durante el descanso',s.quiet)}<div class="form-grid">${time('quietStart','Inicio del descanso',s.quietStart)+time('quietEnd','Fin del descanso',s.quietEnd)}</div>
-  ${checkbox('special','Dedicar el primer aviso al versículo del día',s.special)}<h3>Pasajes</h3>${sources(A,p.noticeSource)}
+  ${checkbox('sequentialNotices','Ordenar versículos y avanzar solo al pulsar Leído',p.sequentialNotices!==false)}<h3>Pasajes</h3>${sources(A,p.noticeSource)}
   <div class="form-grid">${number('noticeLength','Máximo de caracteres del fragmento',p.noticeLength,20,500)+number('noRepeat','Evitar repetir los últimos',p.noRepeat,0,500)}</div>`;
 }
 function fields(A,section){
@@ -105,9 +107,9 @@ export function renderSettings(A,partsNow){
       if(section==='azar')values.random=sourceValues(form);
       else if(section==='avisos'){
         values.noticeSource=sourceValues(form);values.schedule=readSchedule(form);
-        values.noticeLength=Number(form.elements.noticeLength.value);values.noRepeat=Number(form.elements.noRepeat.value);
+        values.noticeLength=Number(form.elements.noticeLength.value);values.noRepeat=Number(form.elements.noRepeat.value);values.sequentialNotices=form.elements.sequentialNotices.checked;
         if(A.push?.enabled)eligible(A,values.noticeSource);
-        if(A.push?.enabled)A.push=enIPhoneNativo()?await activarIPhone(A,{...A.data.prefs,...values}):await activatePush(values.schedule,A.push);
+        if(A.push?.enabled)A.push=enAndroidNativo()?await activarAndroid(A,{...A.data.prefs,...values}):enIPhoneNativo()?await activarIPhone(A,{...A.data.prefs,...values}):await activatePush(values.schedule,A.push);
       }else{
         for(const el of form.elements){
           if(!el.name||el.name.startsWith('pal-'))continue;
@@ -125,8 +127,8 @@ export function settingsActions(A) {
   Object.assign(A.actions,{
     'connect-push':async()=>{const url=$('#service-url').value;A.push=await connectService(url);A.refreshKeep();A.toast('Servicio conectado.');},
     'start-push':async()=>{const f=$('#settings-form');if(!f.reportValidity())return;const schedule=readSchedule(f),noticeSource=sourceValues(f);const noticeLength=+f.elements.noticeLength.value,noRepeat=+f.elements.noRepeat.value;
-      eligible(A,noticeSource);A.push=enIPhoneNativo()?await activarIPhone(A,{...A.data.prefs,schedule,noticeSource,noticeLength,noRepeat}):await activatePush(schedule,A.push);await A.update(d=>Object.assign(d.prefs,{schedule,noticeSource,noticeLength,noRepeat}));A.refreshKeep();A.toast('Avisos activados.');},
-    'stop-push':async()=>{A.push=enIPhoneNativo()?await apagarIPhone(A):await stopPush(A.push);A.refreshKeep();A.toast('Avisos desactivados.');},
+      eligible(A,noticeSource);A.push=enAndroidNativo()?await activarAndroid(A,{...A.data.prefs,schedule,noticeSource,noticeLength,noRepeat}):enIPhoneNativo()?await activarIPhone(A,{...A.data.prefs,schedule,noticeSource,noticeLength,noRepeat}):await activatePush(schedule,A.push);await A.update(d=>Object.assign(d.prefs,{schedule,noticeSource,noticeLength,noRepeat}));A.refreshKeep();A.toast('Avisos activados.');},
+    'stop-push':async()=>{A.push=enAndroidNativo()?await apagarAndroid(A):enIPhoneNativo()?await apagarIPhone(A):await stopPush(A.push);A.refreshKeep();A.toast('Avisos desactivados.');},
     'test-push':async()=>{if(enIPhoneNativo()){await probarIPhone(A);A.toast('Aviso de prueba programado para dentro de cinco segundos.');}else{await testPush(A.push);A.toast('El proveedor aceptó el envío de prueba.');}},
     'export-data':async()=>{const kind=$('#set-export-type').value;const file=exportBackup(A.data,A.hash,kind);await download('Peshitta-'+kind+'-'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));A.toast('Archivo de respaldo preparado.');},
     'clear-data':async()=>{const part=$('#set-clear-type').value,label=$('#set-clear-type').selectedOptions[0].textContent;
