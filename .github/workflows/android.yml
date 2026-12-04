@@ -18,7 +18,11 @@ jobs:
           java-version: '17'
       - name: Instalar componentes del SDK Android
         run: |
-          mkdir -p "$ANDROID_HOME/cmdline-tools"\n          curl -fsSL --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$RUNNER_TEMP/android-tools.zip"\n          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/sdk-cli"\n          mv "$RUNNER_TEMP/sdk-cli/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"\n          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$RUNNER_TEMP/android-tools.zip"
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/sdk-cli"
+          mv "$RUNNER_TEMP/sdk-cli/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMGR" --licenses >/dev/null || true
           "$SDKMGR" 'platforms;android-35' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
