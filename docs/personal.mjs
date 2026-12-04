@@ -10,7 +10,7 @@ export function preferences() {
     numbers:true, headings:true, rememberPosition:true, scrolling:'continuo', hideControls:false, confirmSelection:true,
     defaultMode:'libro', rememberMode:true, suggestions:true, typos:true, approx:true, order:'relevance', pageSize:24, searchHistory:true,
     palette:[...colors], defaultColor:colors[0], showHighlights:true, highlightsOrder:'recientes', confirmDelete:true, copyFormat:'despues',
-    random:{...sourceDefaults}, noticeSource:{...sourceDefaults}, noticeLength:160, noRepeat:60,
+    random:{...sourceDefaults}, noticeSource:{...sourceDefaults}, noticeLength:160, noRepeat:60, sequentialNotices:true,
     schedule:{timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', days:[0,1,2,3,4,5,6],count:1,start:'09:00',end:'19:00',mode:'fixed',minInterval:60,quiet:true,quietStart:'22:00',quietEnd:'07:00',special:false}
   };
 }
